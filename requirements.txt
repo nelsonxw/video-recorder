@@ -1,0 +1,4 @@
+# This app uses only Python standard library modules (tkinter, threading, subprocess, ...).
+# External requirement:
+#   FFmpeg must be installed separately and available on PATH, or selected in the GUI.
+#   Download from: https://ffmpeg.org/download.html
