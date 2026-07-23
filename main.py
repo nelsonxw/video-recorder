@@ -111,11 +111,15 @@ class ScheduledScreenRecorder:
     def log(self, message: str):
         ts = datetime.now().strftime("%H:%M:%S")
         text = f"[{ts}] {message}\n"
+        print(text, end="")
+        # Keep all tkinter updates on the main thread.
+        self.root.after(0, lambda: self._append_log(text))
+
+    def _append_log(self, text: str):
         self.log_box.configure(state="normal")
         self.log_box.insert("end", text)
         self.log_box.see("end")
         self.log_box.configure(state="disabled")
-        print(text, end="")
 
     def clear_log(self):
         self.log_box.configure(state="normal")
@@ -124,14 +128,19 @@ class ScheduledScreenRecorder:
         self.log("Log cleared.")
 
     def set_status(self, text: str):
-        self.status_var.set(text)
-        self.root.update_idletasks()
+        # Update the status label from the main UI thread.
+        self.root.after(0, lambda: self.status_var.set(text))
 
     def set_now(self, var: tk.StringVar):
         var.set(datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
 
     def detect_ffmpeg(self):
         found = shutil.which("ffmpeg")
+        if not found:
+            # Look for a bundled/portable copy next to the script.
+            local = Path(__file__).resolve().parent / "ffmpeg" / "bin" / "ffmpeg.exe"
+            if local.exists():
+                found = str(local)
         if found:
             self.ffmpeg_path = found
             self.ffmpeg_var.set(found)
@@ -208,7 +217,7 @@ class ScheduledScreenRecorder:
     def _parse_time(self, value: str) -> datetime:
         return datetime.strptime(value.strip(), "%Y-%m-%d %H:%M:%S")
 
-    def _validate_inputs(self) -> tuple[datetime, datetime] | None:
+    def _validate_inputs(self) -> tuple[datetime, datetime, dict] | None:
         if not self.ffmpeg_path or not Path(self.ffmpeg_path).exists():
             messagebox.showerror("FFmpeg missing", "Please select a valid ffmpeg.exe.")
             return None
@@ -237,17 +246,22 @@ class ScheduledScreenRecorder:
             messagebox.showerror("Invalid range", "Stop time must be after start time.")
             return None
 
-        return start, stop
+        return start, stop, {
+            "ffmpeg_path": self.ffmpeg_path,
+            "output": output,
+            "fps": self.fps_var.get(),
+            "audio": self.audio_var.get(),
+            "monitor": self.monitor_var.get(),
+        }
 
-    def _build_command(self, output: str) -> list[str]:
-        fps = self.fps_var.get()
-        audio = self.audio_var.get()
-        monitor = self.monitor_var.get()
+    def _build_command(self, config: dict) -> list[str]:
+        fps = config["fps"]
+        audio = config["audio"]
+        monitor = config["monitor"]
 
-        cmd = [self.ffmpeg_path, "-y", "-nostats", "-f", "gdigrab", "-framerate", fps]
-        
+        cmd = [config["ffmpeg_path"], "-y", "-nostats", "-f", "gdigrab", "-framerate", fps]
+
         # Handle monitor selection
-        video_filter = None
         if monitor == "desktop":
             cmd += ["-i", "desktop"]
         elif "Laptop (Primary)" in monitor:
@@ -260,11 +274,7 @@ class ScheduledScreenRecorder:
 
         if audio and audio != "<no audio>":
             cmd += ["-f", "dshow", "-i", f"audio={audio}"]
-        
-        # Add video filter after all inputs
-        if video_filter:
-            cmd += ["-vf", video_filter]
-        
+
         if audio and audio != "<no audio>":
             cmd += ["-c:v", "libx264", "-preset", "fast", "-crf", "23",
                     "-c:a", "aac", "-b:a", "192k", "-pix_fmt", "yuv420p"]
@@ -272,18 +282,18 @@ class ScheduledScreenRecorder:
             cmd += ["-c:v", "libx264", "-preset", "fast", "-crf", "23",
                     "-pix_fmt", "yuv420p", "-an"]
 
-        cmd += [output]
+        cmd += [config["output"]]
         return cmd
 
     def start_scheduled(self):
         result = self._validate_inputs()
         if not result:
             return
-        start, stop = result
+        start, stop, config = result
 
         self.stop_event.clear()
         self.scheduler_thread = threading.Thread(
-            target=self._scheduled_worker, args=(start, stop), daemon=True
+            target=self._scheduled_worker, args=(start, stop, config), daemon=True
         )
         self.scheduler_thread.start()
         self.set_status(f"Scheduled: start at {start}, stop at {stop}")
@@ -293,17 +303,17 @@ class ScheduledScreenRecorder:
         result = self._validate_inputs()
         if not result:
             return
-        _, stop = result
+        _, stop, config = result
 
         # Start immediately, use the requested stop time
         self.stop_event.clear()
         self.scheduler_thread = threading.Thread(
-            target=self._scheduled_worker, args=(datetime.now(), stop), daemon=True
+            target=self._scheduled_worker, args=(datetime.now(), stop, config), daemon=True
         )
         self.scheduler_thread.start()
         self.set_status(f"Recording now, scheduled to stop at {stop}")
 
-    def _scheduled_worker(self, start: datetime, stop: datetime):
+    def _scheduled_worker(self, start: datetime, stop: datetime, config: dict):
         now = datetime.now()
 
         if start > now:
@@ -321,7 +331,7 @@ class ScheduledScreenRecorder:
             self.set_status("Stop time in the past")
             return
 
-        self.start_recording()
+        self.start_recording(config)
 
         remaining = (stop - datetime.now()).total_seconds()
         if remaining > 0:
@@ -333,34 +343,36 @@ class ScheduledScreenRecorder:
         # Either timeout reached the stop time or stop time is now
         self.stop_recording()
 
-    def start_recording(self):
+    def start_recording(self, config: dict):
+        output = config["output"]
+        Path(output).parent.mkdir(parents=True, exist_ok=True)
+
+        cmd = self._build_command(config)
+        self.log(f"Running: {' '.join(cmd)}")
+
         with self.lock:
             if self.process and self.process.poll() is None:
                 self.log("Already recording.")
                 return
 
-        output = self.output_var.get().strip()
-        Path(output).parent.mkdir(parents=True, exist_ok=True)
+            try:
+                # Use creationflags so we can target the process group on stop
+                self.process = subprocess.Popen(
+                    cmd,
+                    stdin=subprocess.PIPE,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.STDOUT,
+                    text=True,
+                    creationflags=subprocess.CREATE_NEW_PROCESS_GROUP,
+                )
+            except Exception as e:
+                self.root.after(0, lambda err=str(e): messagebox.showerror("Failed to start recording", err))
+                self.set_status(f"Error: {e}")
+                return
 
-        cmd = self._build_command(output)
-        self.log(f"Running: {' '.join(cmd)}")
-
-        try:
-            # Use creationflags so we can target the process group on stop
-            self.process = subprocess.Popen(
-                cmd,
-                stdin=subprocess.PIPE,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                text=True,
-                creationflags=subprocess.CREATE_NEW_PROCESS_GROUP,
-            )
-            # Start a small thread to tail FFmpeg output for logging
-            threading.Thread(target=self._tail_ffmpeg, daemon=True).start()
-            self.set_status(f"Recording to {output}")
-        except Exception as e:
-            messagebox.showerror("Failed to start recording", str(e))
-            self.set_status(f"Error: {e}")
+        # Start a small thread to tail FFmpeg output for logging
+        threading.Thread(target=self._tail_ffmpeg, daemon=True).start()
+        self.set_status(f"Recording to {output}")
 
     def _tail_ffmpeg(self):
         try:
