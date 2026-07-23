@@ -71,33 +71,42 @@ class ScheduledScreenRecorder:
         self.fps_var = tk.StringVar(value="30")
         ttk.Entry(self.root, textvariable=self.fps_var, width=10).grid(row=4, column=1, sticky="w", **pad)
 
+        # Monitor selection
+        ttk.Label(self.root, text="Monitor to record:").grid(row=5, column=0, sticky="w", **pad)
+        self.monitor_var = tk.StringVar(value="desktop")
+        self.monitor_combo = ttk.Combobox(self.root, textvariable=self.monitor_var, width=50, state="readonly")
+        self.monitor_combo['values'] = ("desktop", "Laptop (Primary)", "External Monitor")
+        self.monitor_combo.grid(row=5, column=1, sticky="we", **pad)
+        ttk.Label(self.root, text="(desktop=all monitors, or select specific monitor)").grid(row=6, column=1, sticky="w", padx=8)
+
         # Audio device
-        ttk.Label(self.root, text="Audio source:").grid(row=5, column=0, sticky="w", **pad)
+        ttk.Label(self.root, text="Audio source:").grid(row=7, column=0, sticky="w", **pad)
         self.audio_var = tk.StringVar()
         self.audio_combo = ttk.Combobox(self.root, textvariable=self.audio_var, width=50, state="readonly")
-        self.audio_combo.grid(row=5, column=1, sticky="we", **pad)
-        ttk.Button(self.root, text="Refresh", command=self.refresh_audio_devices).grid(row=5, column=2, sticky="w", **pad)
+        self.audio_combo.grid(row=7, column=1, sticky="we", **pad)
+        ttk.Button(self.root, text="Refresh", command=self.refresh_audio_devices).grid(row=7, column=2, sticky="w", **pad)
 
-        ttk.Label(self.root, text="(Select \"<no audio>\" to record video only)").grid(row=6, column=1, sticky="w", padx=8)
+        ttk.Label(self.root, text="(Select \"<no audio>\" to record video only)").grid(row=8, column=1, sticky="w", padx=8)
 
         # Action buttons
         btn_frame = ttk.Frame(self.root)
-        btn_frame.grid(row=7, column=0, columnspan=3, pady=16)
+        btn_frame.grid(row=9, column=0, columnspan=3, pady=16)
         ttk.Button(btn_frame, text="Start Scheduled Recording", command=self.start_scheduled).pack(side="left", padx=6)
         ttk.Button(btn_frame, text="Record Now", command=self.record_now).pack(side="left", padx=6)
         ttk.Button(btn_frame, text="Stop Recording", command=self.stop_recording).pack(side="left", padx=6)
 
         # Status
         self.status_var = tk.StringVar(value="Ready")
-        ttk.Label(self.root, textvariable=self.status_var, foreground="blue", wraplength=650).grid(row=8, column=0, columnspan=3, sticky="w", **pad)
+        ttk.Label(self.root, textvariable=self.status_var, foreground="blue", wraplength=650).grid(row=10, column=0, columnspan=3, sticky="w", **pad)
 
         # Log
-        ttk.Label(self.root, text="Log:").grid(row=9, column=0, sticky="nw", **pad)
+        ttk.Label(self.root, text="Log:").grid(row=11, column=0, sticky="nw", **pad)
+        ttk.Button(self.root, text="Clear Log", command=self.clear_log).grid(row=11, column=2, sticky="e", **pad)
         self.log_box = tk.Text(self.root, height=10, state="disabled", wrap="word")
-        self.log_box.grid(row=10, column=0, columnspan=3, sticky="nsew", **pad)
+        self.log_box.grid(row=12, column=0, columnspan=3, sticky="nsew", **pad)
 
         self.root.columnconfigure(1, weight=1)
-        self.root.rowconfigure(10, weight=1)
+        self.root.rowconfigure(12, weight=1)
 
     def log(self, message: str):
         ts = datetime.now().strftime("%H:%M:%S")
@@ -107,6 +116,12 @@ class ScheduledScreenRecorder:
         self.log_box.see("end")
         self.log_box.configure(state="disabled")
         print(text, end="")
+
+    def clear_log(self):
+        self.log_box.configure(state="normal")
+        self.log_box.delete(1.0, tk.END)
+        self.log_box.configure(state="disabled")
+        self.log("Log cleared.")
 
     def set_status(self, text: str):
         self.status_var.set(text)
@@ -173,22 +188,14 @@ class ScheduledScreenRecorder:
 
     def _parse_audio_devices(self, output: str) -> list[str]:
         """Parse FFmpeg dshow output for audio device friendly names."""
-        in_audio = False
         devices = []
         for line in output.splitlines():
-            if "DirectShow audio devices" in line:
-                in_audio = True
-                continue
-            if "DirectShow video devices" in line:
-                break
-            if not in_audio:
-                continue
-            # Skip alternative name lines (GUIDs start with @device_)
-            if re.search(r"@device_[0-9a-fA-F\-]+", line):
-                continue
-            match = re.search(r'"([^"]+)"', line)
-            if match:
-                devices.append(match.group(1))
+            # Look for lines with (audio) suffix
+            if "(audio)" in line:
+                # Extract the device name in quotes
+                match = re.search(r'"([^"]+)"', line)
+                if match:
+                    devices.append(match.group(1))
         return devices
 
     def _update_audio_list(self, devices: list[str], status: str):
@@ -235,11 +242,30 @@ class ScheduledScreenRecorder:
     def _build_command(self, output: str) -> list[str]:
         fps = self.fps_var.get()
         audio = self.audio_var.get()
+        monitor = self.monitor_var.get()
 
-        cmd = [self.ffmpeg_path, "-y", "-nostats", "-f", "gdigrab", "-framerate", fps, "-i", "desktop"]
+        cmd = [self.ffmpeg_path, "-y", "-nostats", "-f", "gdigrab", "-framerate", fps]
+        
+        # Handle monitor selection
+        video_filter = None
+        if monitor == "desktop":
+            cmd += ["-i", "desktop"]
+        elif "Laptop (Primary)" in monitor:
+            cmd += ["-offset_x", "0", "-offset_y", "0", "-video_size", "1920x1080", "-i", "desktop"]
+        elif "External Monitor" in monitor:
+            # Capture external monitor using offset parameters
+            cmd += ["-offset_x", "-3840", "-offset_y", "-503", "-i", "desktop"]
+        else:
+            cmd += ["-i", "desktop"]
 
         if audio and audio != "<no audio>":
             cmd += ["-f", "dshow", "-i", f"audio={audio}"]
+        
+        # Add video filter after all inputs
+        if video_filter:
+            cmd += ["-vf", video_filter]
+        
+        if audio and audio != "<no audio>":
             cmd += ["-c:v", "libx264", "-preset", "fast", "-crf", "23",
                     "-c:a", "aac", "-b:a", "192k", "-pix_fmt", "yuv420p"]
         else:
@@ -360,11 +386,11 @@ class ScheduledScreenRecorder:
                 proc.stdin.write("q\n")
                 proc.stdin.flush()
             try:
-                proc.wait(timeout=10)
+                proc.wait(timeout=30)
             except subprocess.TimeoutExpired:
                 self.log("FFmpeg did not exit gracefully, forcing termination...")
                 proc.terminate()
-                proc.wait(timeout=5)
+                proc.wait(timeout=10)
         except Exception as e:
             self.log(f"Error stopping FFmpeg: {e}")
         finally:
