@@ -55,58 +55,57 @@ class ScheduledScreenRecorder:
         ttk.Entry(self.root, textvariable=self.output_var, width=55).grid(row=1, column=1, sticky="we", **pad)
         ttk.Button(self.root, text="Browse", command=self.browse_output).grid(row=1, column=2, sticky="w", **pad)
 
-        # Start / stop times
-        ttk.Label(self.root, text="Start time (YYYY-MM-DD HH:MM:SS):").grid(row=2, column=0, sticky="w", **pad)
-        self.start_var = tk.StringVar(value=datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
-        ttk.Entry(self.root, textvariable=self.start_var, width=30).grid(row=2, column=1, sticky="w", **pad)
-        ttk.Button(self.root, text="Now", command=lambda: self.set_now(self.start_var)).grid(row=2, column=2, sticky="w", **pad)
+        # DVD content timing
+        ttk.Label(self.root, text="DVD content start time (MM:SS):").grid(row=2, column=0, sticky="w", **pad)
+        self.content_start_var = tk.StringVar(value="00:00")
+        ttk.Entry(self.root, textvariable=self.content_start_var, width=15).grid(row=2, column=1, sticky="w", **pad)
 
-        ttk.Label(self.root, text="Stop time (YYYY-MM-DD HH:MM:SS):").grid(row=3, column=0, sticky="w", **pad)
-        self.stop_var = tk.StringVar(value=(datetime.now() + timedelta(minutes=5)).strftime("%Y-%m-%d %H:%M:%S"))
-        ttk.Entry(self.root, textvariable=self.stop_var, width=30).grid(row=3, column=1, sticky="w", **pad)
-        ttk.Button(self.root, text="Now", command=lambda: self.set_now(self.stop_var)).grid(row=3, column=2, sticky="w", **pad)
+        ttk.Label(self.root, text="DVD content end time (MM:SS):").grid(row=3, column=0, sticky="w", **pad)
+        self.content_end_var = tk.StringVar(value="05:00")
+        ttk.Entry(self.root, textvariable=self.content_end_var, width=15).grid(row=3, column=1, sticky="w", **pad)
+        
+        ttk.Label(self.root, text="(recording duration will be calculated automatically)").grid(row=4, column=1, sticky="w", padx=8)
 
         # Frame rate
-        ttk.Label(self.root, text="Frame rate (fps):").grid(row=4, column=0, sticky="w", **pad)
+        ttk.Label(self.root, text="Frame rate (fps):").grid(row=5, column=0, sticky="w", **pad)
         self.fps_var = tk.StringVar(value="30")
-        ttk.Entry(self.root, textvariable=self.fps_var, width=10).grid(row=4, column=1, sticky="w", **pad)
+        ttk.Entry(self.root, textvariable=self.fps_var, width=10).grid(row=5, column=1, sticky="w", **pad)
 
         # Monitor selection
-        ttk.Label(self.root, text="Monitor to record:").grid(row=5, column=0, sticky="w", **pad)
+        ttk.Label(self.root, text="Monitor to record:").grid(row=6, column=0, sticky="w", **pad)
         self.monitor_var = tk.StringVar(value="desktop")
         self.monitor_combo = ttk.Combobox(self.root, textvariable=self.monitor_var, width=50, state="readonly")
         self.monitor_combo['values'] = ("desktop", "Laptop (Primary)", "External Monitor")
-        self.monitor_combo.grid(row=5, column=1, sticky="we", **pad)
-        ttk.Label(self.root, text="(desktop=all monitors, or select specific monitor)").grid(row=6, column=1, sticky="w", padx=8)
+        self.monitor_combo.grid(row=6, column=1, sticky="we", **pad)
+        ttk.Label(self.root, text="(desktop=all monitors, or select specific monitor)").grid(row=7, column=1, sticky="w", padx=8)
 
         # Audio device
-        ttk.Label(self.root, text="Audio source:").grid(row=7, column=0, sticky="w", **pad)
+        ttk.Label(self.root, text="Audio source:").grid(row=8, column=0, sticky="w", **pad)
         self.audio_var = tk.StringVar()
         self.audio_combo = ttk.Combobox(self.root, textvariable=self.audio_var, width=50, state="readonly")
-        self.audio_combo.grid(row=7, column=1, sticky="we", **pad)
-        ttk.Button(self.root, text="Refresh", command=self.refresh_audio_devices).grid(row=7, column=2, sticky="w", **pad)
+        self.audio_combo.grid(row=8, column=1, sticky="we", **pad)
+        ttk.Button(self.root, text="Refresh", command=self.refresh_audio_devices).grid(row=8, column=2, sticky="w", **pad)
 
-        ttk.Label(self.root, text="(Select \"<no audio>\" to record video only)").grid(row=8, column=1, sticky="w", padx=8)
+        ttk.Label(self.root, text="(Select \"<no audio>\" to record video only)").grid(row=9, column=1, sticky="w", padx=8)
 
         # Action buttons
         btn_frame = ttk.Frame(self.root)
-        btn_frame.grid(row=9, column=0, columnspan=3, pady=16)
-        ttk.Button(btn_frame, text="Start Scheduled Recording", command=self.start_scheduled).pack(side="left", padx=6)
-        ttk.Button(btn_frame, text="Record Now", command=self.record_now).pack(side="left", padx=6)
+        btn_frame.grid(row=10, column=0, columnspan=3, pady=16)
+        ttk.Button(btn_frame, text="Start Recording", command=self.record_now).pack(side="left", padx=6)
         ttk.Button(btn_frame, text="Stop Recording", command=self.stop_recording).pack(side="left", padx=6)
 
         # Status
         self.status_var = tk.StringVar(value="Ready")
-        ttk.Label(self.root, textvariable=self.status_var, foreground="blue", wraplength=650).grid(row=10, column=0, columnspan=3, sticky="w", **pad)
+        ttk.Label(self.root, textvariable=self.status_var, foreground="blue", wraplength=650).grid(row=11, column=0, columnspan=3, sticky="w", **pad)
 
         # Log
-        ttk.Label(self.root, text="Log:").grid(row=11, column=0, sticky="nw", **pad)
-        ttk.Button(self.root, text="Clear Log", command=self.clear_log).grid(row=11, column=2, sticky="e", **pad)
+        ttk.Label(self.root, text="Log:").grid(row=12, column=0, sticky="nw", **pad)
+        ttk.Button(self.root, text="Clear Log", command=self.clear_log).grid(row=12, column=2, sticky="e", **pad)
         self.log_box = tk.Text(self.root, height=10, state="disabled", wrap="word")
-        self.log_box.grid(row=12, column=0, columnspan=3, sticky="nsew", **pad)
+        self.log_box.grid(row=13, column=0, columnspan=3, sticky="nsew", **pad)
 
         self.root.columnconfigure(1, weight=1)
-        self.root.rowconfigure(12, weight=1)
+        self.root.rowconfigure(13, weight=1)
 
     def log(self, message: str):
         ts = datetime.now().strftime("%H:%M:%S")
@@ -214,10 +213,18 @@ class ScheduledScreenRecorder:
             self.audio_var.set(items[0])
         self.set_status(status)
 
-    def _parse_time(self, value: str) -> datetime:
-        return datetime.strptime(value.strip(), "%Y-%m-%d %H:%M:%S")
+    def _parse_timestamp(self, value: str) -> int:
+        """Parse MM:SS timestamp and return total seconds."""
+        parts = value.strip().split(":")
+        if len(parts) != 2:
+            raise ValueError("Invalid format")
+        minutes = int(parts[0])
+        seconds = int(parts[1])
+        if minutes < 0 or seconds < 0 or seconds >= 60:
+            raise ValueError("Invalid values")
+        return minutes * 60 + seconds
 
-    def _validate_inputs(self) -> tuple[datetime, datetime, dict] | None:
+    def _validate_inputs(self) -> dict | None:
         if not self.ffmpeg_path or not Path(self.ffmpeg_path).exists():
             messagebox.showerror("FFmpeg missing", "Please select a valid ffmpeg.exe.")
             return None
@@ -236,22 +243,24 @@ class ScheduledScreenRecorder:
             return None
 
         try:
-            start = self._parse_time(self.start_var.get())
-            stop = self._parse_time(self.stop_var.get())
-        except ValueError:
-            messagebox.showerror("Invalid time", "Use format YYYY-MM-DD HH:MM:SS")
+            start_seconds = self._parse_timestamp(self.content_start_var.get())
+            end_seconds = self._parse_timestamp(self.content_end_var.get())
+            if end_seconds <= start_seconds:
+                raise ValueError("End time must be after start time")
+            duration_seconds = end_seconds - start_seconds
+        except ValueError as e:
+            messagebox.showerror("Invalid timestamp", f"Use MM:SS format (e.g., 05:30). {str(e)}")
             return None
 
-        if stop <= start:
-            messagebox.showerror("Invalid range", "Stop time must be after start time.")
-            return None
-
-        return start, stop, {
+        return {
             "ffmpeg_path": self.ffmpeg_path,
             "output": output,
             "fps": self.fps_var.get(),
             "audio": self.audio_var.get(),
             "monitor": self.monitor_var.get(),
+            "duration_seconds": duration_seconds,
+            "content_start": self.content_start_var.get(),
+            "content_end": self.content_end_var.get(),
         }
 
     def _build_command(self, config: dict) -> list[str]:
@@ -259,88 +268,194 @@ class ScheduledScreenRecorder:
         audio = config["audio"]
         monitor = config["monitor"]
 
-        cmd = [config["ffmpeg_path"], "-y", "-nostats", "-f", "gdigrab", "-framerate", fps]
+        cmd = [config["ffmpeg_path"], "-y", "-nostats", "-rtbufsize", "100M", "-f", "gdigrab", "-framerate", fps]
 
         # Handle monitor selection
+        crop_filter = None
         if monitor == "desktop":
             cmd += ["-i", "desktop"]
         elif "Laptop (Primary)" in monitor:
             cmd += ["-offset_x", "0", "-offset_y", "0", "-video_size", "1920x1080", "-i", "desktop"]
         elif "External Monitor" in monitor:
-            # Capture external monitor using offset parameters
-            cmd += ["-offset_x", "-3840", "-offset_y", "-503", "-i", "desktop"]
+            # Capture external monitor: detect monitor layout dynamically using WMI
+            try:
+                import subprocess
+                import json
+                
+                # Use WMI to query monitor information (more reliable than GetSystemMetrics)
+                wmi_query = """
+                Get-WmiObject -Namespace "root\\wmi" -Class WmiMonitorBasicDisplayParams | 
+                ForEach-Object {
+                    @{
+                        Name = $_.InstanceName
+                        Active = $_.Active
+                    }
+                } | ConvertTo-Json
+                """
+                
+                # Also query display configuration using WMI
+                display_query = """
+                $monitors = @()
+                Get-WmiObject -Class Win32_DesktopMonitor | ForEach-Object {
+                    $monitors += @{
+                        Name = $_.Name
+                        ScreenWidth = $_.ScreenWidth
+                        ScreenHeight = $_.ScreenHeight
+                    }
+                }
+                
+                # Get monitor positions from registry
+                $regPath = "HKLM:\\SYSTEM\\CurrentControlSet\\Enum\\DISPLAY"
+                $positions = @{}
+                Get-ChildItem $regPath -Recurse | Where-Object { $_.PSChildName -match "^0_' } | ForEach-Object {
+                    $name = $_.PSChildName
+                    $positions[$name] = @{
+                        Name = $name
+                    }
+                }
+                
+                # Get virtual desktop info
+                $virtualDesktop = @{
+                    Width = [System.Windows.Forms.SystemInformation]::VirtualScreen.Width
+                    Height = [System.Windows.Forms.SystemInformation]::VirtualScreen.Height
+                    Left = [System.Windows.Forms.SystemInformation]::VirtualScreen.Left
+                    Top = [System.Windows.Forms.SystemInformation]::VirtualScreen.Top
+                }
+                
+                # Get primary monitor
+                $primaryMonitor = @{
+                    Width = [System.Windows.Forms.SystemInformation]::PrimaryMonitorSize.Width
+                    Height = [System.Windows.Forms.SystemInformation]::PrimaryMonitorSize.Height
+                }
+                
+                @{
+                    VirtualDesktop = $virtualDesktop
+                    PrimaryMonitor = $primaryMonitor
+                    Monitors = $monitors
+                } | ConvertTo-Json
+                """
+                
+                ps_result = subprocess.run(
+                    ["powershell", "-NoProfile", "-Command", display_query],
+                    capture_output=True,
+                    text=True,
+                    timeout=10
+                )
+                
+                if ps_result.returncode == 0 and ps_result.stdout.strip():
+                    try:
+                        data = json.loads(ps_result.stdout)
+                        virt_width = data['VirtualDesktop']['Width']
+                        virt_height = data['VirtualDesktop']['Height']
+                        virt_left = data['VirtualDesktop']['Left']
+                        virt_top = data['VirtualDesktop']['Top']
+                        primary_width = data['PrimaryMonitor']['Width']
+                        primary_height = data['PrimaryMonitor']['Height']
+                        
+                        self.log(f"WMI Virtual desktop: pos=({virt_left},{virt_top}) size={virt_width}x{virt_height}")
+                        self.log(f"WMI Primary monitor: {primary_width}x{primary_height}")
+                        
+                        # Calculate external monitor dimensions
+                        if virt_width > primary_width:
+                            external_width = virt_width - primary_width
+                            external_height = virt_height
+                            
+                            # Determine position (left or right)
+                            if virt_left < 0:
+                                # External on left
+                                external_left = 0
+                                external_top = 0
+                                self.log(f"Detected: External on LEFT")
+                            else:
+                                # External on right
+                                external_left = primary_width
+                                external_top = 0
+                                self.log(f"Detected: External on RIGHT")
+                        else:
+                            # Fallback
+                            external_left = 0
+                            external_top = 0
+                            external_width = virt_width
+                            external_height = virt_height
+                            self.log(f"Could not determine layout, using full virtual desktop")
+                        
+                        self.log(f"Capturing external monitor: pos=({external_left},{external_top}) size={external_width}x{external_height}")
+                        
+                        cmd += ["-i", "desktop"]
+                        crop_filter = f"crop={external_width}:{external_height}:{external_left}:{external_top}"
+                        self.log(f"Crop filter: {crop_filter}")
+                    except json.JSONDecodeError as je:
+                        self.log(f"Failed to parse WMI JSON: {je}")
+                        raise
+                else:
+                    self.log(f"WMI query failed, trying fallback")
+                    raise Exception("WMI query failed")
+                    
+            except Exception as e:
+                # Fallback: use hardcoded values based on gdigrab output
+                self.log(f"WMI detection failed: {e}. Using hardcoded values.")
+                try:
+                    # Fallback to hardcoded values for known setup
+                    external_left = 0
+                    external_top = 0
+                    external_width = 3840
+                    external_height = 2160
+                    
+                    self.log(f"Fallback: Capturing external monitor at ({external_left},{external_top}) size={external_width}x{external_height}")
+                    
+                    cmd += ["-i", "desktop"]
+                    crop_filter = f"crop={external_width}:{external_height}:{external_left}:{external_top}"
+                    self.log(f"Crop filter: {crop_filter}")
+                except Exception as fallback_e:
+                    self.log(f"Fallback also failed: {fallback_e}. Capturing full desktop.")
+                    cmd += ["-i", "desktop"]
         else:
             cmd += ["-i", "desktop"]
 
         if audio and audio != "<no audio>":
             cmd += ["-f", "dshow", "-i", f"audio={audio}"]
 
+        if crop_filter:
+            cmd += ["-vf", crop_filter]
+
         if audio and audio != "<no audio>":
-            cmd += ["-c:v", "libx264", "-preset", "fast", "-crf", "23",
+            # Use faster preset and lower quality to keep up with audio
+            # Add -async to resample audio to match video speed if needed
+            cmd += ["-async", "1", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "28",
                     "-c:a", "aac", "-b:a", "192k", "-pix_fmt", "yuv420p"]
         else:
-            cmd += ["-c:v", "libx264", "-preset", "fast", "-crf", "23",
+            cmd += ["-c:v", "libx264", "-preset", "ultrafast", "-crf", "28",
                     "-pix_fmt", "yuv420p", "-an"]
 
         cmd += [config["output"]]
         return cmd
 
-    def start_scheduled(self):
-        result = self._validate_inputs()
-        if not result:
-            return
-        start, stop, config = result
-
-        self.stop_event.clear()
-        self.scheduler_thread = threading.Thread(
-            target=self._scheduled_worker, args=(start, stop, config), daemon=True
-        )
-        self.scheduler_thread.start()
-        self.set_status(f"Scheduled: start at {start}, stop at {stop}")
-        self.log(f"Scheduler started: {start} -> {stop}")
-
     def record_now(self):
         result = self._validate_inputs()
         if not result:
             return
-        _, stop, config = result
+        config = result
 
-        # Start immediately, use the requested stop time
         self.stop_event.clear()
         self.scheduler_thread = threading.Thread(
-            target=self._scheduled_worker, args=(datetime.now(), stop, config), daemon=True
+            target=self._recording_worker, args=(config,), daemon=True
         )
         self.scheduler_thread.start()
-        self.set_status(f"Recording now, scheduled to stop at {stop}")
+        duration = config["duration_seconds"]
+        self.set_status(f"Recording for {duration} seconds...")
+        self.log(f"Recording started (duration: {duration}s)")
 
-    def _scheduled_worker(self, start: datetime, stop: datetime, config: dict):
-        now = datetime.now()
-
-        if start > now:
-            wait_seconds = (start - now).total_seconds()
-            self.log(f"Waiting {wait_seconds:.1f}s until scheduled start...")
-            self.set_status(f"Waiting until {start}")
-            if self.stop_event.wait(wait_seconds):
-                self.log("Scheduler cancelled while waiting.")
-                self.set_status("Cancelled")
-                return
-
-        # If stop time is already in the past, nothing to do
-        if stop <= datetime.now():
-            self.log("Stop time has already passed.")
-            self.set_status("Stop time in the past")
-            return
-
+    def _recording_worker(self, config: dict):
+        duration = config["duration_seconds"]
+        
         self.start_recording(config)
 
-        remaining = (stop - datetime.now()).total_seconds()
-        if remaining > 0:
-            self.log(f"Recording for {remaining:.1f}s...")
-            self.set_status("Recording...")
-            if self.stop_event.wait(remaining):
-                # User or another path already stopped the recording
-                return
-        # Either timeout reached the stop time or stop time is now
+        self.log(f"Recording for {duration}s...")
+        self.set_status("Recording...")
+        if self.stop_event.wait(duration):
+            # User stopped the recording early
+            return
+        # Duration reached, stop recording
         self.stop_recording()
 
     def start_recording(self, config: dict):
